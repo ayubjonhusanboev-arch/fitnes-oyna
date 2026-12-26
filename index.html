@@ -123,7 +123,13 @@ function page(title, nodes, action) {
   if (tg && tg.BackButton && tg.isVersionAtLeast("6.1")) tg.BackButton.show();
 }
 function send(payload, note) {
-  if (real && tg && tg.initDataUnsafe !== undefined && tg.platform !== "unknown") tg.sendData(JSON.stringify(payload));
+  if (real && tg && tg.platform !== "unknown") {
+    // Кўк тугмадан очилганда sendData ишламайди: амал ботга /start орқали боради
+    if (tg.initData) {
+      tg.openTelegramLink("https://t.me/FitnesNazoratchiBot?start=" + [payload.a, payload.c, payload.n].filter(Boolean).join("_"));
+      tg.close();
+    } else tg.sendData(JSON.stringify(payload));
+  }
   else note.textContent = "Бу намуна: ҳеч нарса сақланмади. Ботдан очилганда ишлайди.";
 }
 const note = () => el("p", { class:"warn", role:"status" });
