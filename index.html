@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Фитнес назоратчи</title>
+<!-- Бу саҳифада шахсий маълумот йўқ. Рақамлар ботдан манзилнинг # қисмида келади, у серверга юборилмайди. -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root { --bg:#080d14; --card:rgba(255,255,255,.055); --line:rgba(86,255,120,.28); --green:#45ff3a;
+  --deep:#0f3a22; --text:#f3f8f4; --dim:#a3b5a9; --warn:#ffb547; }
+* { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+body { min-height:100vh; color:var(--text); font:16px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;
+  background:radial-gradient(90% 45% at 100% 0,#14522d 0,transparent 70%),
+             radial-gradient(90% 45% at 0 100%,#11482a 0,transparent 70%),var(--bg); background-attachment:fixed; }
+main { max-width:480px; margin:auto; padding:14px 16px 118px; }
+button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+button:focus-visible,input:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+header { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.logo { display:block; width:210px; height:auto; margin-left:-8px; mix-blend-mode:lighten; -webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 95%,transparent); mask:linear-gradient(90deg,transparent,#000 7%,#000 95%,transparent); }
+.chip { padding:7px 13px; border:1px solid var(--line); border-radius:14px; background:var(--card); font-weight:700; font-size:14px; white-space:nowrap; }
+.menu { display:grid; grid-template-columns:1fr 1fr; gap:11px 12px; margin:12px 0 22px; }
+.menu button { padding:11px 10px; border-radius:15px; border:1px solid var(--line); text-align:left; font-weight:700;
+  font-size:14.5px; background:linear-gradient(180deg,rgba(69,255,58,.17),rgba(255,255,255,.04) 45%);
+  box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(130,255,150,.5); transition:transform .15s; }
+.menu button:nth-child(4n+1) { transform:rotate(-2deg); } .menu button:nth-child(4n+2) { transform:rotate(2deg); }
+.menu button:nth-child(4n+3) { transform:rotate(1.2deg); } .menu button:nth-child(4n) { transform:rotate(-1.2deg); }
+.menu button:active { transform:scale(.96); }
+.menu .soon { opacity:.62; }
+.hero { display:flex; align-items:center; gap:16px; }
+.ring { flex:none; width:92px; height:92px; }
+.ring text { fill:var(--text); font-weight:800; font-size:23px; text-anchor:middle; }
+.cap { color:var(--green); font-weight:800; font-size:13px; letter-spacing:.05em; }
+.big { font-size:46px; font-weight:800; line-height:1.08; }
+.big small { font-size:19px; font-weight:600; }
+.dim { color:var(--dim); font-size:14.5px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); margin-top:18px; padding:13px 4px; }
+.stats div { text-align:center; padding:0 6px; } .stats div+div { border-left:1px solid rgba(255,255,255,.13); }
+.stats b { display:block; font-size:20px; } .stats span { color:var(--dim); font-size:13px; }
+.card { border:1px solid rgba(255,255,255,.11); border-radius:18px; background:var(--card); }
+.pad { padding:15px 16px; margin-top:13px; }
+.bar { position:fixed; inset:auto 0 0; padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--bg) 38%); }
+.bar button,.go { display:block; width:100%; max-width:448px; margin:auto; padding:16px; border-radius:18px;
+  font-size:18px; font-weight:800; color:#04220b; background:linear-gradient(#6bff5c,#27d62a); box-shadow:0 6px 24px rgba(69,255,58,.28); }
+.bar button:disabled { background:#24382b; color:#a8c9b0; box-shadow:none; cursor:default; }
+h2 { font-size:22px; margin:2px 0 4px; }
+.back { padding:8px 14px 8px 0; color:var(--green); font-weight:700; }
+.row { display:flex; justify-content:space-between; gap:14px; padding:11px 0; } .row+.row { border-top:1px solid rgba(255,255,255,.09); }
+.row b { text-align:right; } .total b { color:var(--green); font-size:19px; }
+.cal { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; }
+.cal i { font-style:normal; color:var(--dim); font-size:12.5px; }
+.cal span { aspect-ratio:1; display:grid; place-items:center; border-radius:11px; background:rgba(255,255,255,.04); font-size:14.5px; }
+.cal .y { background:#27d62a; color:#04220b; font-weight:800; } .cal .n { border:1.5px dashed var(--warn); color:var(--warn); }
+.cal .t { box-shadow:0 0 0 2px var(--text); }
+.pre { white-space:pre-line; }
+.pick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 14px; }
+.pick button { padding:12px 4px; border-radius:13px; border:1px solid rgba(255,255,255,.16); font-weight:700; font-size:14.5px; }
+.pick [aria-pressed=true] { border-color:var(--green); background:var(--deep); }
+label { display:block; font-weight:700; margin-bottom:6px; }
+input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border:1px solid rgba(255,255,255,.2); background:#0c141c; color:var(--text); font:700 20px/1.2 inherit; font-family:inherit; }
+.warn { color:var(--warn); min-height:22px; font-weight:600; }
+.demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="bar" id="bar"></div>
+<script>
+"use strict";
+const tg = window.Telegram && Telegram.WebApp;
+const DAYS = ["Душанба","Сешанба","Чоршанба","Пайшанба","Жума","Шанба","Якшанба"];
+const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const CATS = { gym:"🏋️ Зал", med:"💊 Дори", lab:"🧪 Анализ" };
+const SECTIONS = [["🏋️","Машғулот режаси",plan],["✅","Зал давомати",visits],["🍽","Овқат назорати"],["💊","Дори белгилаш"],
+  ["📊","Ҳисобот",report],["💡","Тавсиялар"],["❓","Савол-жавоб"],["⚙️","Созламалар",settings],["🧪","Анализлар"],
+  ["📈","Эски/янги фарқи"],["💳","Зал тўлови",payment],["💰","Харажатлар",expenses]];
+const DEMO = { d:"2026-12-26", went:[2,4,7,9,11,14,16,18,21,23,25], miss:[1], done:11, plan:12, s:11,
+  t:{gym:320000,med:85000,lab:120000}, due:"2027-01-05", amt:300000, at:"09:00",
+  w:["Юриш 10 дақиқа\nОёқ пресси 3×12\nКўкрак пресси 3×12",0,"Велотренажёр 10 дақиқа\nБлокни тортиш 3×12\nЕлка пресси 3×12",0,"Юриш 10 дақиқа\nОёқ пресси 3×12\nГоризонтал блок 3×12",0,0] };
+
+function readData() {
+  const m = location.hash.match(/[#&]d=([\w-]+)/);
+  if (!m) return null;
+  try {
+    const raw = atob(m[1].replace(/-/g,"+").replace(/_/g,"/"));
+    const x = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0))));
+    return x && /^\d{4}-\d\d-\d\d$/.test(x.d) ? x : null;
+  } catch { return null; }
+}
+const real = readData(), D = real || DEMO;
+const day = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const now = real ? new Date() : day(DEMO.d);
+const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const base = day(D.d);                                   // маълумот қайси куннинг ҳолати
+const sameMonth = today.getMonth() === base.getMonth() && today.getFullYear() === base.getFullYear();
+const markedToday = sameMonth && D.went.includes(today.getDate());
+const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+const date = s => s.split("-").reverse().join(".");
+const total = Object.values(D.t).reduce((a, b) => a + b, 0);
+const left = D.due ? Math.round((day(D.due) - today) / 864e5) : null;
+
+// Ҳамма матн textContent орқали қўйилади: бегона код ишлаб кетмайди
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "on" ? e.addEventListener("click", v) : e.setAttribute(k, v);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined));
+  return e;
+}
+const app = document.getElementById("app"), bar = document.getElementById("bar");
+const row = (a, b, cls = "") => el("div", { class:"row " + cls }, el("span", {}, a), el("b", {}, b));
+const card = (...k) => el("section", { class:"card pad" }, ...k);
+function show(nodes, action) {
+  app.replaceChildren(...nodes.flat().filter(Boolean));
+  if (!real) app.append(el("p", { class:"demo" }, "Намуна рақамлар. Ўзингизники учун ойнани ботдан очинг."));
+  bar.replaceChildren(...(action ? [action] : []));
+  scrollTo(0, 0);
+}
+function page(title, nodes, action) {
+  show([el("button", { class:"back", on:home }, "‹ Орқага"), el("h2", {}, title), ...nodes], action);
+  if (tg && tg.BackButton && tg.isVersionAtLeast("6.1")) tg.BackButton.show();
+}
+function send(payload, note) {
+  if (real && tg && tg.initDataUnsafe !== undefined && tg.platform !== "unknown") tg.sendData(JSON.stringify(payload));
+  else note.textContent = "Бу намуна: ҳеч нарса сақланмади. Ботдан очилганда ишлайди.";
+}
+const note = () => el("p", { class:"warn", role:"status" });
+
+function ring() {
+  const share = D.plan ? D.done / D.plan : 0, len = 2 * Math.PI * 40;
+  const box = el("div", { class:"ring" });
+  box.innerHTML = `<svg viewBox="0 0 92 92" role="img" aria-label="Режа бажарилиши"><circle cx="46" cy="46" r="40" fill="none" stroke="#1c3325" stroke-width="8"/>
+    <circle cx="46" cy="46" r="40" fill="none" stroke="#45ff3a" stroke-width="8" stroke-linecap="round" transform="rotate(-90 46 46)"
+    stroke-dasharray="${(len * share).toFixed(1)} ${len.toFixed(1)}" ${share ? "" : 'opacity="0"'}/><text x="46" y="54">${D.plan ? Math.round(share * 100) + "%" : "—"}</text></svg>`;
+  return box;
+}
+function gymButton(msg) {
+  const b = el("button", { on:() => send({ a:"gym" }, msg) }, markedToday ? "✓ Бугун белгиланган" : "Залга бордим");
+  b.disabled = markedToday;
+  return b;
+}
+function home() {
+  if (tg && tg.BackButton && tg.isVersionAtLeast("6.1")) tg.BackButton.hide();
+  const msg = note();
+  show([
+    el("header", {}, el("img", { class:"logo", src:"logo.jpg", alt:"Фитнес назоратчи", width:"640", height:"184" }),
+      el("span", { class:"chip" }, `${today.getDate()}-${MONTHS[today.getMonth()].toLowerCase()}`)),
+    el("nav", { class:"menu" }, SECTIONS.map(([icon, name, open]) =>
+      el("button", { class:open ? "" : "soon", on:() => open ? open() : soon(icon, name) }, `${icon} ${name}`))),
+    el("section", { class:"hero" }, ring(), el("div", {},
+      el("p", { class:"cap" }, `${MONTHS[base.getMonth()].toUpperCase()}: ЗАЛГА БОРИЛДИ`),
+      el("p", { class:"big" }, String(D.went.length), el("small", {}, " кун")),
+      el("p", { class:"dim" }, D.plan ? `Режадаги ${D.plan} кундан ${D.done} таси` : "Режа ҳали тузилмаган"))),
+    el("section", { class:"card stats" },
+      el("div", {}, el("b", {}, String(D.s)), el("span", {}, "кетма-кет")),
+      el("div", {}, el("b", {}, money(total)), el("span", {}, "сўм харажат")),
+      el("div", {}, el("b", {}, left === null ? "—" : String(Math.abs(left))),
+        el("span", {}, left === null ? "тўлов йўқ" : left < 0 ? "кун кечикди" : "кун тўловгача"))),
+    msg,
+  ], gymButton(msg));
+}
+function soon(icon, name) { page(`${icon} ${name}`, [card(el("p", {}, "Тез орада"), el("p", { class:"dim" }, "Бу бўлим кейинги босқичда қўшилади."))]); }
+function plan() {
+  const t = (today.getDay() + 6) % 7;
+  page("🏋️ Машғулот режаси", [...DAYS.map((n, i) => card(el("b", {}, n + (i === t ? " · бугун" : "")),
+    el("p", { class:"pre " + (D.w[i] ? "" : "dim") }, D.w[i] || "Дам олиш"))),
+    el("p", { class:"dim pad" }, "Режани ботдаги «🏋️ Машғулот режаси» тугмасида ўзгартирасиз.")]);
+}
+function visits() {
+  const y = base.getFullYear(), m = base.getMonth(), pad = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+  const cells = Array.from({ length:n }, (_, i) => i + 1).map(d => el("span",
+    { class:(D.went.includes(d) ? "y" : D.miss.includes(d) ? "n" : "") + (sameMonth && d === today.getDate() ? " t" : "") }, String(d)));
+  const msg = note();
+  page("✅ Зал давомати", [card(el("p", { class:"cap" }, `${MONTHS[m]} ${y}`.toUpperCase()), el("br"),
+      el("div", { class:"cal" }, DAYS.map(x => el("i", {}, x.slice(0, 2))), Array.from({ length:pad }, () => el("b")), cells)),
+    card(row("Борилди", D.went.length + " кун"), row("Қолдирилди", D.miss.length + " кун"), row("Кетма-кет", String(D.s))),
+    el("p", { class:"dim pad" }, "Яшил: борилган. Сариқ: қолдирилган. Дам олиш куни кетма-кетликни узмайди."), msg], gymButton(msg));
+}
+function report() {
+  page("📊 Ҳисобот", [card(el("p", { class:"cap" }, `${MONTHS[base.getMonth()]}, ${base.getDate()} кун`.toUpperCase()),
+      row("🏋️ Залга борилди", D.went.length + " кун"), row("Режадан", D.plan ? `${D.done} / ${D.plan}` : "—"), row("🔥 Кетма-кет", String(D.s))),
+    card(...Object.entries(CATS).map(([k, n]) => row(n, money(D.t[k] || 0))), row("Жами", money(total) + " сўм", "total")),
+    card(dueRow())]);
+}
+const dueRow = () => row("💳 Кейинги тўлов", D.due ? `${date(D.due)} (${left < 0 ? -left + " кун кечикди" : left === 0 ? "бугун" : left + " кун қолди"})` : "ёзилмаган");
+function payment() {
+  const msg = note();
+  page("💳 Зал тўлови", [card(dueRow(), row("Охирги сумма", D.amt ? money(D.amt) + " сўм" : "—")),
+    el("p", { class:"dim pad" }, "Тугмани боссангиз, бот сумма ва санани сўрайди."), msg],
+    el("button", { on:() => send({ a:"pay" }, msg) }, "Тўлов ёзиш"));
+}
+function expenses() {
+  let cat = "med";
+  const msg = note(), sum = el("input", { id:"sum", inputmode:"numeric", autocomplete:"off", placeholder:"85 000", maxlength:"13" });
+  sum.addEventListener("input", () => { sum.value = money(sum.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9)); });
+  const picks = Object.entries(CATS).map(([k, n]) => el("button", { "aria-pressed":String(k === cat), on:e => {
+    cat = k; picks.forEach(p => p.setAttribute("aria-pressed", String(p === e.currentTarget))); } }, n));
+  page("💰 Харажатлар", [card(...Object.entries(CATS).map(([k, n]) => row(n, money(D.t[k] || 0))), row("Жами", money(total) + " сўм", "total")),
+    card(el("label", {}, "Нимага?"), el("div", { class:"pick" }, picks), el("label", { for:"sum" }, "Қанча, сўм?"), sum,
+      el("p", { class:"dim" }, "Бугунги сана билан ёзилади. Зал абонементини «Зал тўлови»да ёзинг.")), msg],
+    el("button", { on:() => { const n = Number(sum.value.replace(/\D/g, ""));
+      n ? send({ a:"exp", c:cat, n }, msg) : (msg.textContent = "Аввал суммани ёзинг.", sum.focus()); } }, "Сақлаш"));
+}
+function settings() {
+  page("⚙️ Созламалар", [card(row("Эслатма соати", D.at || "09:00"), row("Маълумот ҳолати", date(D.d))),
+    el("p", { class:"dim pad" }, "Профил ва эслатма соатини ботдаги «⚙️ Созламалар» тугмасида ўзгартирасиз. Бот диагноз қўймайди ва дори дозасини белгиламайди.")]);
+}
+if (tg) {
+  tg.ready(); tg.expand();
+  if (tg.isVersionAtLeast("6.1")) { tg.setHeaderColor("#080d14"); tg.setBackgroundColor("#080d14"); tg.BackButton.onClick(home); }
+}
+home();
+</script>
+</body>
+</html>
