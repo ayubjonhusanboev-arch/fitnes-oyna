@@ -62,9 +62,10 @@ h2 { font-size:22px; margin:2px 0 4px; }
 label { display:block; font-weight:700; margin-bottom:6px; }
 input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border:1px solid rgba(255,255,255,.2); background:#0c141c; color:var(--text); font:700 20px/1.2 inherit; font-family:inherit; }
 .warn { color:var(--warn); min-height:22px; font-weight:600; }
-.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:10px; }
-.tile { display:grid; justify-items:center; gap:4px; padding:10px 4px; border-radius:15px; border:1px solid rgba(255,255,255,.14); background:var(--card); font-weight:700; font-size:14px; }
+.tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }
+.tile { display:grid; justify-items:center; gap:4px; padding:0 0 8px; overflow:hidden; border-radius:15px; border:1px solid rgba(255,255,255,.14); background:var(--card); font-weight:700; font-size:14px; }
 .tile[aria-pressed=true] { border-color:var(--green); background:var(--deep); box-shadow:0 0 0 1px var(--green); }
+.tile img { width:100%; height:auto; display:block; }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
 .two input { margin-bottom:0; }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
@@ -229,20 +230,9 @@ function lab(i) {
     el("p", { class:"dim pad" }, `Жами ${total} та кўрсаткич.${notes ? " Хулоса ҳам бор." : ""} Бу диагноз эмас, шифокорга кўрсатинг.`), msg],
     el("button", { on:() => send({ a:"lab", c:d.replaceAll("-", "") }, msg) }, "Ҳаммасини чатда кўриш"));
 }
-// Тана расмлари: ўзимиз чизган оддий шакл, танланган қисм яшил
-const PARTS = { c:["Кўкрак", '<rect x="21" y="23" width="22" height="12" rx="5"/>'],
-  s:["Елка", '<circle cx="18" cy="24" r="6"/><circle cx="46" cy="24" r="6"/>'],
-  a:["Қўл", '<path d="M10 27h8v24h-8zM46 27h8v24h-8z"/>'],
-  b:["Орқа", '<path d="M20 23h24l-5 23H25z"/>'],
-  l:["Оёқ", '<path d="M22 50h9v28h-9zM33 50h9v28h-9z"/>'],
-  q:["Қорин", '<rect x="24" y="36" width="16" height="13" rx="3"/>'],
-  k:["Кардио", '<path d="M32 44s-13-8-13-16c0-7 9-9 13-3 4-6 13-4 13 3 0 8-13 16-13 16z"/>'] };
-const BODY = '<circle cx="32" cy="10" r="8"/><rect x="20" y="21" width="24" height="29" rx="8"/><path d="M10 27h8v24h-8zM46 27h8v24h-8zM22 50h9v28h-9zM33 50h9v28h-9z"/>';
-function figure(k) {
-  const box = el("span", {});
-  box.innerHTML = `<svg viewBox="0 0 64 80" width="52" height="65" aria-hidden="true"><g fill="#33493c">${BODY}</g><g fill="#45ff3a">${PARTS[k][1]}</g></svg>`;
-  return box;
-}
+// Тана расмлари: parts/ папкасида, танланган қисм яшил
+const PARTS = { c:["Кўкрак"], s:["Елка"], a:["Қўл"], b:["Орқа"], l:["Оёқ"], q:["Қорин"], k:["Кардио"] };
+const figure = k => el("img", { src:`parts/${k}.jpg`, alt:"", width:"360", height:"360" });
 const setText = ([k, s, r, kg]) => k === "k" ? `${kg} дақиқа` : `${s} подход${r ? " × " + r : ""} × ${kg} кг`;
 function workout() {
   const chosen = new Map(), msg = note(), forms = el("div", {});
