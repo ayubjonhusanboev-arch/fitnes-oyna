@@ -72,6 +72,10 @@ input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border
 .meter i { display:block; height:100%; background:#45ff3a; }
 .meter.over i { background:var(--warn); }
 .pick.four { grid-template-columns:1fr 1fr; }
+.med { font-size:18px; font-weight:800; margin-top:3px; }
+.act { padding:11px 6px; border-radius:13px; border:1px solid rgba(255,255,255,.18); font-weight:700; font-size:14.5px; }
+.act[aria-pressed=true] { border-color:var(--green); background:var(--deep); }
+.act.wide { display:block; width:100%; margin-top:13px; }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
 </style>
 </head>
@@ -89,8 +93,8 @@ const SECTIONS = [["💪","Машқ ёзиш",workout],["🏋️","Машғул�
   ["📈","Эски/янги фарқи"],["💳","Зал тўлови",payment],["💰","Харажатлар",expenses]];
 const DEMO = { d:"2026-12-26", went:[2,4,7,9,11,14,16,18,21,23,25], miss:[1], done:11, plan:12, s:11,
   fd:[2200,[1180,62,44,128],[["Нонушта: тухум",100,155],["Ош",350,770],["Олма",180,94]]],
-  md:[["Витамин (намуна)","1 дона","08:00",1],["БАД (намуна)","1 дона","19:00",2],["Дори (намуна)","1 дона","22:30",0]],
-  mh:[["2026-12-26",3,0],["2026-12-25",2,1]],
+  md:[[1,"Витамин (намуна)","1 дона","08:00",1,"1 капсула",0],[2,"БАД (намуна)","1 дона","19:00",2,"",0],[3,"Дори (намуна)","1 дона","22:30",0,"",0]],
+  mh:[["2026-12-26",3,0,""],["2026-12-25",2,1,"БАД (намуна)"]],
   t:{gym:320000,med:85000,lab:120000}, due:"2027-01-05", amt:300000, at:"09:00",
   w:["Юриш 10 дақиқа\nОёқ пресси 3×12\nКўкрак пресси 3×12",0,"Велотренажёр 10 дақиқа\nБлокни тортиш 3×12\nЕлка пресси 3×12",0,"Юриш 10 дақиқа\nОёқ пресси 3×12\nГоризонтал блок 3×12",0,0] };
 
@@ -277,15 +281,39 @@ function workout() {
     done.length ? card(el("p", { class:"cap" }, "БУГУН ЁЗИЛГАН"), ...done.map(x => row(PARTS[x[0]][0], setText(x))),
       row("Жами кўтарилди", money(Math.round(kg)) + " кг", "total")) : null], save);
 }
+// Белгилар аввал шу ойнада туради, «Сақлаш» уларни ботга юборади. Ном ва доза бу ердан ўзгармайди.
+const changed = new Map();
 function medicine(tab = 0) {
   const msg = note(), list = D.d === iso(today) ? D.md || [] : [];
+  const state = m => changed.has(m[0]) ? changed.get(m[0]) : m[4];
   const tabs = el("div", { class:"pick four" }, ["Бугунги дорилар","Қабул қилинди","Ўтказилди","Тарих"].map((n, i) =>
     el("button", { "aria-pressed":String(i === tab), on:() => medicine(i) }, n)));
-  const items = tab === 3 ? (D.mh || []).map(([d, a, b]) => row(date(d), `✅ ${a} · ⏭ ${b}`))
-    : list.filter(m => tab === 0 || m[3] === tab).map(([n, dose, at, st]) => row(`${["⬜","✅","⏭"][st]} ${at} ${n}`, dose));
-  page("💊 Дори ва БАДлар", [tabs, card(...(items.length ? items : [el("p", { class:"dim" }, "Ҳозирча ёзув йўқ.")])),
-    el("p", { class:"dim pad" }, "Белгилаш ва ўзгартириш чатда бажарилади."), msg],
-    el("button", { on:() => send({ a:"med" }, msg) }, "Чатда белгилаш"));
+  const mark = (m, value) => () => {
+    value === m[4] ? changed.delete(m[0]) : changed.set(m[0], value);
+    const y = scrollY; medicine(tab); scrollTo(0, y);
+  };
+  const item = m => { const [id, name, dose, at, , units, shot] = m, st = state(m);
+    return card(
+      el("p", { class:"cap" }, `${at}${changed.has(id) ? " · сақланмаган" : ""}`),
+      el("p", { class:"med" }, `${["⬜","✅","⏭"][st]} ${name}`),
+      el("p", { class:"dim" }, shot ? `${dose} · укол` : `${dose} · ${units || "сони: ёрлиқни текширинг"}`),
+      el("div", { class:"two" },
+        el("button", { class:"act", "aria-pressed":String(st === 1), on:mark(m, 1) }, shot ? "💉 Қилинди" : "✅ Ичилди"),
+        el("button", { class:"act", "aria-pressed":String(st === 2), on:mark(m, 2) }, "⏭ Ўтказилди")));
+  };
+  const items = tab === 3
+    ? (D.mh || []).map(([d, a, b, names]) => card(row(date(d), `✅ ${a} · ⏭ ${b}`), names ? el("p", { class:"dim" }, "Ўтказилган: " + names) : null))
+    : list.filter(m => tab === 0 || state(m) === tab).map(item);
+  const save = () => {
+    const pick = v => [...changed].filter(([, s]) => s === v).map(([id]) => id).join("-");
+    const c = [D.d.slice(2).replaceAll("-", ""), pick(1) && "t" + pick(1), pick(2) && "s" + pick(2)].filter(Boolean).join("_");
+    if (c.length > 60) msg.textContent = "Белгилар кўп: аввал бир қисмини сақланг.";
+    else send({ a:"m", c }, msg);
+  };
+  page("💊 Дори ва БАДлар", [tabs, ...(items.length ? items : [card(el("p", { class:"dim" }, "Ҳозирча ёзув йўқ."))]),
+    el("button", { class:"act wide", on:() => send({ a:"med" }, msg) }, "Чатда белгилаш"),
+    el("p", { class:"dim pad" }, "Дори ва дозани фақат чатдаги «Рўйхат ва вақтлар»да ўзгартирасиз."), msg],
+    changed.size ? el("button", { on:save }, `Сақлаш (${changed.size})`) : null);
 }
 function food() {
   const [goal, [kcal, p, f, c], list] = D.d === iso(today) && D.fd ? D.fd : [D.fd ? D.fd[0] : 0, [0, 0, 0, 0], []];
