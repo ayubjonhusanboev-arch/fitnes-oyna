@@ -76,6 +76,8 @@ input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border
 .act { padding:11px 6px; border-radius:13px; border:1px solid rgba(255,255,255,.18); font-weight:700; font-size:14.5px; }
 .act[aria-pressed=true] { border-color:var(--green); background:var(--deep); }
 .act.wide { display:block; width:100%; margin-top:13px; }
+.field { display:block; width:100%; margin:6px 0 14px; padding:13px; border-radius:13px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.3); color:inherit; font:inherit; font-size:17px; }
+.field:focus { outline:2px solid var(--green); }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
 </style>
 </head>
@@ -325,8 +327,36 @@ function food() {
       el("p", { class:"dim" }, !goal ? "Меъёр киритилмаган" : kcal > goal ? `${kcal - goal} ккал ошди` : `${goal - kcal} ккал қолди`)),
     card(row("Оқсил", p + " г"), row("Ёғ", f + " г"), row("Углевод", c + " г")),
     card(el("p", { class:"cap" }, "БУГУНГИ ОВҚАТЛАР"), ...(list.length ? list.map(([n, g, k]) => row(`${n}, ${g} г`, k + " ккал")) : [el("p", { class:"dim" }, "Ҳали ёзилмаган")])),
-    el("p", { class:"dim pad" }, "Қийматлар тахминий. Расмни ботнинг чатига юборинг."), msg],
-    el("button", { on:() => send({ a:"food" }, msg) }, "Овқат қўшиш"));
+    el("p", { class:"dim pad" }, "Қийматлар тахминий."), msg],
+    el("button", { on:foodForm }, "➕ Овқат ёзиш"));
+}
+
+// Ҳаволада жой кам: ҳарфлар битта байтдан юборилади (bot/food.py'даги ALPHA билан бир хил)
+const ALPHA = "абвгдежзийклмнопрстуфхцчшщъыьэюяёўқғҳ";
+function pack(text) {
+  const bytes = [...text.toLowerCase()].map(ch => {
+    const i = ALPHA.indexOf(ch), code = ch.charCodeAt(0);
+    return i >= 0 ? 128 + i : code >= 32 && code < 127 ? code : null;
+  });
+  return bytes.includes(null) ? null : btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function foodForm() {
+  const msg = note(), id = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+  const name = el("input", { class:"field", id:"fname", maxlength:"32", placeholder:"ош 300", autocomplete:"off" });
+  const kcal = el("input", { class:"field", id:"fkcal", maxlength:"4", inputmode:"numeric", placeholder:"бўш қолдирса ҳам бўлади", autocomplete:"off" });
+  const save = () => {
+    const text = name.value.trim().replace(/\s+/g, " "), k = kcal.value.trim(), b = pack(text);
+    if (!/[^\d\s.,]/.test(text)) msg.textContent = "Овқат номи ва граммини ёзинг. Масалан: ош 300";
+    else if (b === null) msg.textContent = "Фақат ҳарф ва рақам ёзинг.";
+    else if (k && !(/^\d+$/.test(k) && +k >= 1 && +k <= 5000)) msg.textContent = "Калория 1 дан 5000 гача сон бўлсин.";
+    else send({ a:"f", c:[iso(today).slice(2).replaceAll("-", ""), id, k || "0", b].join("-") }, msg);
+  };
+  page("➕ Овқат ёзиш", [
+    card(el("label", { class:"cap", for:"fname" }, "ОВҚАТ ВА ГРАММИ"), name,
+      el("label", { class:"cap", for:"fkcal" }, "КАЛОРИЯ (ИХТИЁРИЙ)"), kcal),
+    el("p", { class:"dim pad" }, "Калория ёзилмаса, бот жадвалдан тахминий ҳисоблайди. Жадвалда йўқ овқатни чатда сўрайди."),
+    el("button", { class:"act wide", on:() => food() }, "Бекор қилиш"), msg],
+    el("button", { on:save }, "✅ Сақлаш"));
 }
 function settings() {
   page("⚙️ Созламалар", [card(row("Эслатма соати", D.at || "09:00"), row("Маълумот ҳолати", date(D.d))),
