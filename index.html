@@ -78,6 +78,13 @@ input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border
 .act.wide { display:block; width:100%; margin-top:13px; }
 .field { display:block; width:100%; margin:6px 0 14px; padding:13px; border-radius:13px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.3); color:inherit; font:inherit; font-size:17px; }
 .field:focus { outline:2px solid var(--green); }
+.act.week { margin:0 0 12px; }
+.cols { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; text-align:center; }
+.col b { display:block; font-size:12px; }
+.col small { display:block; font-size:11px; opacity:.7; }
+.tube { display:flex; align-items:flex-end; height:110px; margin:5px 0; border-radius:8px; background:rgba(255,255,255,.09); overflow:hidden; }
+.tube i { display:block; width:100%; background:var(--green); }
+.marks { margin:-4px 0 8px; font-size:12px; letter-spacing:1px; }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
 </style>
 </head>
@@ -312,10 +319,47 @@ function medicine(tab = 0) {
     if (c.length > 60) msg.textContent = "Белгилар кўп: аввал бир қисмини сақланг.";
     else send({ a:"m", c }, msg);
   };
-  page("💊 Дори ва БАДлар", [tabs, ...(items.length ? items : [card(el("p", { class:"dim" }, "Ҳозирча ёзув йўқ."))]),
+  page("💊 Дори ва БАДлар", [el("button", { class:"act wide week", on:weekly }, "📊 Ҳафталик дори назорати"), tabs, ...(items.length ? items : [card(el("p", { class:"dim" }, "Ҳозирча ёзув йўқ."))]),
     el("button", { class:"act wide", on:() => send({ a:"med" }, msg) }, "Чатда белгилаш"),
     el("p", { class:"dim pad" }, "Дори ва дозани фақат чатдаги «Рўйхат ва вақтлар»да ўзгартирасиз."), msg],
     changed.size ? el("button", { on:save }, `Сақлаш (${changed.size})`) : null);
+}
+// Рақамларни бот intakes жадвалидан ҳисоблайди; намуна рақам кўрсатилмайди.
+function weekly() {
+  const wk = real && D.wk && D.wk.length ? D.wk : null;
+  const back = el("button", { class:"act wide", on:() => medicine() }, "‹ Дориларга қайтиш");
+  if (!wk) return page("📊 Ҳафталик дори назорати",
+    [card(el("p", { class:"dim" }, real ? "Ҳали маълумот йўқ." : "Маълумот ойна ботдан очилганда чиқади.")), back]);
+  const [[planned, taken, skipped, percent, streak, worst], rows] = wk;
+  const name = v => typeof v === "number" ? ((D.md || []).find(m => m[0] === v) || [0, "Дори"])[1] : v;
+  const days = [...Array(7)].map((_, i) => {
+    const d = new Date(D.d + "T00:00:00"); d.setDate(d.getDate() - 6 + i);
+    const column = rows.map(r => r[1][i]).filter(c => c !== "-");
+    const n = c => column.filter(x => x === c).length;
+    return { label:`${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`,
+             all:column.length, done:n("1"), skip:n("2"), none:n("0") };
+  });
+  const bar = x => {
+    const fill = el("i", {}); fill.style.height = (x.all ? Math.round(100 * x.done / x.all) : 0) + "%";
+    return el("div", { class:"col" }, el("b", {}, x.all ? `${x.done}/${x.all}` : "–"),
+      el("span", { class:"tube" }, fill), el("small", {}, x.label));
+  };
+  const meter = el("i", {}); meter.style.width = percent + "%";
+  const icons = codes => [...codes].map(c => ({ 0:"⬜", 1:"✅", 2:"⏭", "-":"·" })[c]).join(" ");
+  page("📊 Ҳафталик дори назорати", [
+    card(el("p", { class:"cap" }, "ОХИРГИ 7 КУН"), el("p", { class:"big" }, percent + "%"),
+      el("div", { class:"meter", role:"progressbar", "aria-valuemin":"0", "aria-valuemax":"100", "aria-valuenow":String(percent) }, meter),
+      el("p", { class:"dim" }, `Бу ҳафта ${planned} қабулдан ${taken} таси бажарилди — ${percent}%.`)),
+    card(row("Режадаги қабуллар", planned), row("✅ Қабул қилинган", taken), row("⏭ Ўтказилган", skipped),
+      row("⬜ Белгиланмаган", planned - taken - skipped)),
+    card(el("div", { class:"cols" }, days.map(bar))),
+    card(el("p", { class:"cap" }, "КУНЛАР"), ...days.filter(x => x.all).map(x => row(x.label, `✅ ${x.done} · ⏭ ${x.skip} · ⬜ ${x.none}`))),
+    card(row("🔥 Энг узун кетма-кетлик", streak + " кун"),
+      row("Энг кўп ўтказилган", worst.length ? `${worst[0]} (${worst[1]})` : "йўқ")),
+    card(el("p", { class:"cap" }, "ҲАР БИР ДОРИ"), ...rows.map(([v, c]) => el("div", { class:"one" },
+      row(name(v), `${c.split("1").length - 1}/${c.replaceAll("-", "").length}`), el("p", { class:"marks" }, icons(c))))),
+    el("p", { class:"dim pad" }, `${date(D.d)} ҳолатига. Бугунги ҳали белгиланмаганлар ҳам режага киради.`),
+    back]);
 }
 function food() {
   const [goal, [kcal, p, f, c], list] = D.d === iso(today) && D.fd ? D.fd : [D.fd ? D.fd[0] : 0, [0, 0, 0, 0], []];
