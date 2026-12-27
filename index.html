@@ -62,6 +62,11 @@ h2 { font-size:22px; margin:2px 0 4px; }
 label { display:block; font-weight:700; margin-bottom:6px; }
 input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border:1px solid rgba(255,255,255,.2); background:#0c141c; color:var(--text); font:700 20px/1.2 inherit; font-family:inherit; }
 .warn { color:var(--warn); min-height:22px; font-weight:600; }
+.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:10px; }
+.tile { display:grid; justify-items:center; gap:4px; padding:10px 4px; border-radius:15px; border:1px solid rgba(255,255,255,.14); background:var(--card); font-weight:700; font-size:14px; }
+.tile[aria-pressed=true] { border-color:var(--green); background:var(--deep); box-shadow:0 0 0 1px var(--green); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+.two input { margin-bottom:0; }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
 </style>
 </head>
@@ -74,8 +79,8 @@ const tg = window.Telegram && Telegram.WebApp;
 const DAYS = ["Душанба","Сешанба","Чоршанба","Пайшанба","Жума","Шанба","Якшанба"];
 const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 const CATS = { gym:"🏋️ Зал", med:"💊 Дори", lab:"🧪 Анализ" };
-const SECTIONS = [["🏋️","Машғулот режаси",plan],["✅","Зал давомати",visits],["🍽","Овқат назорати"],["💊","Дори белгилаш"],
-  ["📊","Ҳисобот",report],["💡","Тавсиялар"],["❓","Савол-жавоб"],["⚙️","Созламалар",settings],["🧪","Анализлар"],
+const SECTIONS = [["💪","Машқ ёзиш",workout],["🏋️","Машғулот режаси",plan],["✅","Зал давомати",visits],["🍽","Овқат назорати"],["💊","Дори белгилаш"],
+  ["📊","Ҳисобот",report],["💡","Тавсиялар"],["❓","Савол-жавоб"],["⚙️","Созламалар",settings],["🧪","Анализлар",labs],
   ["📈","Эски/янги фарқи"],["💳","Зал тўлови",payment],["💰","Харажатлар",expenses]];
 const DEMO = { d:"2026-12-26", went:[2,4,7,9,11,14,16,18,21,23,25], miss:[1], done:11, plan:12, s:11,
   t:{gym:320000,med:85000,lab:120000}, due:"2027-01-05", amt:300000, at:"09:00",
@@ -208,6 +213,71 @@ function expenses() {
       el("p", { class:"dim" }, "Бугунги сана билан ёзилади. Зал абонементини «Зал тўлови»да ёзинг.")), msg],
     el("button", { on:() => { const n = Number(sum.value.replace(/\D/g, ""));
       n ? send({ a:"exp", c:cat, n }, msg) : (msg.textContent = "Аввал суммани ёзинг.", sum.focus()); } }, "Сақлаш"));
+}
+const MARKS = { "↑":"⬆️ юқори", "↓":"⬇️ паст", "~":"🟡 чегарада" };
+function labs() {
+  const list = D.an || [];
+  page("🧪 Анализлар", list.length ? [
+    ...list.map((a, i) => el("button", { class:"go", on:() => lab(i) }, `📅 ${date(a[0])}${a[2].length ? " · эътибор: " + a[2].length : ""}`)),
+    ...(D.wg && D.wg.length ? [card(el("p", { class:"cap" }, "ВАЗН"), ...D.wg.map(([d, kg]) => row(date(d), kg + " кг")))] : [])
+  ] : [card(el("p", { class:"dim" }, "Анализлар ойна ботдан очилганда кўринади."))]);
+}
+function lab(i) {
+  const [d, title, bad, total, notes] = D.an[i], msg = note();
+  page(`🧪 ${date(d)}`, [el("p", { class:"dim pad" }, title),
+    card(el("p", { class:"cap" }, "ЭЪТИБОР БЕРИНГ"), ...(bad.length ? bad.map(([n, v, m]) => row(n, `${v} ${MARKS[m]}`)) : [el("p", {}, "Белгиланган кўрсаткич йўқ.")])),
+    el("p", { class:"dim pad" }, `Жами ${total} та кўрсаткич.${notes ? " Хулоса ҳам бор." : ""} Бу диагноз эмас, шифокорга кўрсатинг.`), msg],
+    el("button", { on:() => send({ a:"lab", c:d.replaceAll("-", "") }, msg) }, "Ҳаммасини чатда кўриш"));
+}
+// Тана расмлари: ўзимиз чизган оддий шакл, танланган қисм яшил
+const PARTS = { c:["Кўкрак", '<rect x="21" y="23" width="22" height="12" rx="5"/>'],
+  s:["Елка", '<circle cx="18" cy="24" r="6"/><circle cx="46" cy="24" r="6"/>'],
+  a:["Қўл", '<path d="M10 27h8v24h-8zM46 27h8v24h-8z"/>'],
+  b:["Орқа", '<path d="M20 23h24l-5 23H25z"/>'],
+  l:["Оёқ", '<path d="M22 50h9v28h-9zM33 50h9v28h-9z"/>'],
+  q:["Қорин", '<rect x="24" y="36" width="16" height="13" rx="3"/>'],
+  k:["Кардио", '<path d="M32 44s-13-8-13-16c0-7 9-9 13-3 4-6 13-4 13 3 0 8-13 16-13 16z"/>'] };
+const BODY = '<circle cx="32" cy="10" r="8"/><rect x="20" y="21" width="24" height="29" rx="8"/><path d="M10 27h8v24h-8zM46 27h8v24h-8zM22 50h9v28h-9zM33 50h9v28h-9z"/>';
+function figure(k) {
+  const box = el("span", {});
+  box.innerHTML = `<svg viewBox="0 0 64 80" width="52" height="65" aria-hidden="true"><g fill="#33493c">${BODY}</g><g fill="#45ff3a">${PARTS[k][1]}</g></svg>`;
+  return box;
+}
+const setText = ([k, s, r, kg]) => k === "k" ? `${kg} дақиқа` : `${s} подход${r ? " × " + r : ""} × ${kg} кг`;
+function workout() {
+  const chosen = new Map(), msg = note(), forms = el("div", {});
+  const field = (label, hint) => { const i = el("input", { inputmode:"decimal", autocomplete:"off", maxlength:"5", placeholder:hint, "aria-label":label });
+    return [el("div", {}, el("label", {}, label), i), i]; };
+  const tiles = Object.entries(PARTS).map(([k, [name]]) => el("button", { class:"tile", "aria-pressed":"false", on:e => {
+    const t = e.currentTarget;
+    if (chosen.has(k)) { chosen.get(k).box.remove(); chosen.delete(k); }
+    else {
+      const [a, ai] = k === "k" ? field("Дақиқа", "20") : field("Подход", "4"), [c, ci] = k === "k" ? [null, null] : field("Неча кг", "20");
+      const box = card(el("b", {}, name), el("div", { class:"two" }, a, c));
+      chosen.set(k, { box, ai, ci }); forms.append(box);
+    }
+    t.setAttribute("aria-pressed", String(chosen.has(k)));
+  } }, figure(k), el("span", {}, name)));
+  const save = el("button", { on:() => {
+    const clean = i => i.value.trim().replace(",", ".");
+    const items = [];
+    for (const [k, v] of chosen) {
+      const a = clean(v.ai), c = v.ci ? clean(v.ci) : null;
+      const ok = k === "k" ? /^\d{1,3}$/.test(a) && +a > 0 : /^\d{1,2}$/.test(a) && +a >= 1 && +a <= 30 && /^\d{1,3}(\.\d{1,2})?$/.test(c) && +c <= 600;
+      if (!ok) { msg.textContent = `${PARTS[k][0]}: ${k === "k" ? "дақиқани" : "подход ва кг ни"} тўғри ёзинг.`; return; }
+      items.push(k === "k" ? "k" + a : `${k}${a}x${c.replace(".", "p")}`);
+    }
+    const c = items.join("_");
+    if (!c) msg.textContent = "Аввал расмдан тана қисмини танланг.";
+    else if (c.length > 60) msg.textContent = "Бир йўла камроқ қисм танланг.";
+    else send({ a:"w", c }, msg);
+  } }, "Сақлаш");
+  const done = D.wo || [];
+  const kg = done.reduce((t, [k, s, r, w]) => k === "k" ? t : t + s * (r || 1) * w, 0);
+  page("💪 Машқ ёзиш", [el("p", { class:"dim" }, "Нима ишладингиз? Расмни босиб белгиланг."),
+    el("div", { class:"tiles" }, tiles), forms, msg,
+    done.length ? card(el("p", { class:"cap" }, "БУГУН ЁЗИЛГАН"), ...done.map(x => row(PARTS[x[0]][0], setText(x))),
+      row("Жами кўтарилди", money(Math.round(kg)) + " кг", "total")) : null], save);
 }
 function settings() {
   page("⚙️ Созламалар", [card(row("Эслатма соати", D.at || "09:00"), row("Маълумот ҳолати", date(D.d))),
