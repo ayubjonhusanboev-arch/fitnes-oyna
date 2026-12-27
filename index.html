@@ -89,6 +89,9 @@ input { width:100%; padding:14px; margin-bottom:14px; border-radius:13px; border
 .set b { font-size:14px; }
 .set label { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; }
 .set input { width:100%; min-width:0; }
+textarea.field { resize:vertical; }
+select.field option { color:#000; }
+.one .act.wide { margin-top:6px; }
 .demo { margin-top:16px; text-align:center; color:var(--warn); font-size:13.5px; }
 </style>
 </head>
@@ -103,7 +106,7 @@ const MONTHS = ["Январь","Февраль","Март","Апрель","Ма�
 const CATS = { gym:"🏋️ Зал", med:"💊 Дори", lab:"🧪 Анализ" };
 const SECTIONS = [["💪","Машқ ёзиш",workout],["🏋️","Машғулот режаси",plan],["✅","Зал давомати",visits],["🍽","Овқат назорати",food],["💊","Дори ва БАДлар",medicine],
   ["📊","Ҳисобот",report],["💡","Тавсиялар"],["❓","Савол-жавоб"],["⚙️","Созламалар",settings],["🧪","Анализлар",labs],
-  ["📈","Эски/янги фарқи"],["💳","Зал тўлови",payment],["💰","Харажатлар",expenses]];
+  ["📈","Эски/янги фарқи",differences],["💳","Зал тўлови",payment],["💰","Харажатлар",expenses]];
 const DEMO = { d:"2026-12-26", went:[2,4,7,9,11,14,16,18,21,23,25], miss:[1], done:11, plan:12, s:11,
   fd:[2200,[1180,62,44,128],[["Нонушта: тухум",100,155],["Ош",350,770],["Олма",180,94]]],
   md:[[1,"Витамин (намуна)","1 дона","08:00",1,"1 капсула",0],[2,"БАД (намуна)","1 дона","19:00",2,"",0],[3,"Дори (намуна)","1 дона","22:30",0,"",0]],
@@ -158,7 +161,9 @@ function page(title, nodes, action) {
 function send(payload, note) {
   if (real && tg && tg.platform !== "unknown") {
     // Кўк тугмадан очилганда sendData ишламайди: амал ботга /start орқали боради
-    if (tg.initData) {
+    if (tg.initData && !viaKeyboard) {
+      // эски усул (кўк тугма): фақат оддий амаллар ҳаволага сиғади
+      if (Object.keys(payload).some(k => !["a","c","n"].includes(k))) { note.textContent = OPEN_BELOW; return; }
       tg.openTelegramLink("https://t.me/FitnesNazoratchiBot?start=" + [payload.a, payload.c, payload.n].filter(Boolean).join("_"));
       tg.close();
     } else tg.sendData(JSON.stringify(payload));
@@ -166,6 +171,16 @@ function send(payload, note) {
   else note.textContent = "Бу намуна: ҳеч нарса сақланмади. Ботдан очилганда ишлайди.";
 }
 const note = () => el("p", { class:"warn", role:"status" });
+// Пастки «📱 Ойна» тугмасидан очилганда манзилда k=1 бўлади: ҳамма амал sendData() билан кетади
+const viaKeyboard = new URLSearchParams(location.search).has("k");
+const OPEN_BELOW = "Бунинг учун ойнани чатдаги пастки «📱 Ойна» тугмасидан очинг.";
+const newKey = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+const field = (label, value = "", attrs = {}) => { const i = el("input", { class:"field", autocomplete:"off", value:String(value), "aria-label":label, ...attrs });
+  return [el("label", {}, label), i]; };
+const action = (text, on) => el("button", { class:"act wide", on }, text);
+// Ўчириш икки марта босилганда юборилади
+const remove = (payload, msg, text = "🗑 Ўчириш") => { const b = action(text, () => {
+  if (b.dataset.sure) send(payload, msg); else { b.dataset.sure = "1"; b.textContent = "Ростдан ўчирилсинми? Яна босинг"; } }); return b; };
 
 function ring() {
   const share = D.plan ? D.done / D.plan : 0, len = 2 * Math.PI * 40;
@@ -197,6 +212,7 @@ function home() {
       el("div", {}, el("b", {}, money(total)), el("span", {}, "сўм харажат")),
       el("div", {}, el("b", {}, left === null ? "—" : String(Math.abs(left))),
         el("span", {}, left === null ? "тўлов йўқ" : left < 0 ? "кун кечикди" : "кун тўловгача"))),
+    real && tg && tg.initData && !viaKeyboard ? el("p", { class:"dim pad" }, "«СТАРТ»сиз сақлаш учун ойнани чатдаги пастки «📱 Ойна» тугмасидан очинг.") : null,
     msg,
   ], gymButton(msg));
 }
@@ -204,8 +220,19 @@ function soon(icon, name) { page(`${icon} ${name}`, [card(el("p", {}, "Тез о
 function plan() {
   const t = (today.getDay() + 6) % 7;
   page("🏋️ Машғулот режаси", [...DAYS.map((n, i) => card(el("b", {}, n + (i === t ? " · бугун" : "")),
-    el("p", { class:"pre " + (D.w[i] ? "" : "dim") }, D.w[i] || "Дам олиш"))),
-    el("p", { class:"dim pad" }, "Режани ботдаги «🏋️ Машғулот режаси» тугмасида ўзгартирасиз.")]);
+    el("p", { class:"pre " + (D.w[i] ? "" : "dim") }, D.w[i] || "Дам олиш"), action("✏️ Ўзгартириш", () => planForm(i))))]);
+}
+function planForm(i) {
+  const msg = note(), old = D.w[i] || "";
+  const text = el("textarea", { class:"field", rows:"6", maxlength:"400", "aria-label":"Режа", placeholder:"Юриш 10 дақиқа\nОёқ пресси 3×12" });
+  text.value = old.endsWith("…") ? "" : old;
+  page("✏️ " + DAYS[i], [card(el("label", {}, "Шу кунги машқлар (бўш қолса — дам олиш)"), text), action("Бекор қилиш", plan), msg],
+    el("button", { on:() => send({ a:"plan", wd:i, t:text.value.trim() }, msg) }, "Сақлаш"));
+}
+function visitForm(msg) {
+  const [label, input] = field("Бошқа кун", iso(today), { type:"date", max:iso(today) });
+  const mark = on => () => input.value ? send({ a:"visit", d:input.value, on }, msg) : (msg.textContent = "Санани танланг.");
+  return card(label, input, action("✅ Шу кун залга борганман", mark(1)), action("↩️ Шу кун белгисини олиб ташлаш", mark(0)));
 }
 function visits() {
   const y = base.getFullYear(), m = base.getMonth(), pad = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
@@ -215,7 +242,8 @@ function visits() {
   page("✅ Зал давомати", [card(el("p", { class:"cap" }, `${MONTHS[m]} ${y}`.toUpperCase()), el("br"),
       el("div", { class:"cal" }, DAYS.map(x => el("i", {}, x.slice(0, 2))), Array.from({ length:pad }, () => el("b")), cells)),
     card(row("Борилди", D.went.length + " кун"), row("Қолдирилди", D.miss.length + " кун"), row("Кетма-кет", String(D.s))),
-    el("p", { class:"dim pad" }, "Яшил: борилган. Сариқ: қолдирилган. Дам олиш куни кетма-кетликни узмайди."), msg], gymButton(msg));
+    el("p", { class:"dim pad" }, "Яшил: борилган. Сариқ: қолдирилган. Дам олиш куни кетма-кетликни узмайди."),
+    visitForm(msg), msg], gymButton(msg));
 }
 function report() {
   page("📊 Ҳисобот", [card(el("p", { class:"cap" }, `${MONTHS[base.getMonth()]}, ${base.getDate()} кун`.toUpperCase()),
@@ -225,10 +253,19 @@ function report() {
 }
 const dueRow = () => row("💳 Кейинги тўлов", D.due ? `${date(D.due)} (${left < 0 ? -left + " кун кечикди" : left === 0 ? "бугун" : left + " кун қолди"})` : "ёзилмаган");
 function payment() {
-  const msg = note();
-  page("💳 Зал тўлови", [card(dueRow(), row("Охирги сумма", D.amt ? money(D.amt) + " сўм" : "—")),
-    el("p", { class:"dim pad" }, "Тугмани боссангиз, бот сумма ва санани сўрайди."), msg],
-    el("button", { on:() => send({ a:"pay" }, msg) }, "Тўлов ёзиш"));
+  const msg = note(), key = newKey();
+  const [sl, sum] = field("Сумма, сўм", D.amt ? money(D.amt) : "", { inputmode:"numeric", maxlength:"13", placeholder:"300 000" });
+  sum.addEventListener("input", () => { sum.value = money(sum.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9)); });
+  const [dl, day] = field("Тўланган кун", iso(today), { type:"date", max:iso(today) });
+  let months = 1;
+  const picks = [1, 3, 6, 12].map(n => el("button", { "aria-pressed":String(n === 1), on:e => {
+    months = n; picks.forEach(p => p.setAttribute("aria-pressed", String(p === e.currentTarget))); } }, n + " ой"));
+  page("💳 Зал тўлови", [card(dueRow()), card(sl, sum, dl, day, el("label", {}, "Неча ойга?"), el("div", { class:"pick four" }, picks)),
+    ...(D.pl || []).map(([id, paid, amount, due]) => card(row(date(paid), money(amount) + " сўм"), el("p", { class:"dim" }, "Кейинги: " + date(due)), remove({ a:"pdel", i:id }, msg))),
+    msg],
+    el("button", { on:() => { const n = Number(sum.value.replace(/\D/g, ""));
+      if (!n || !day.value) msg.textContent = "Сумма ва санани ёзинг.";
+      else send({ a:"payadd", n, d:day.value, m:months, k:key }, msg); } }, "Сақлаш"));
 }
 function expenses() {
   let cat = "med";
@@ -236,19 +273,30 @@ function expenses() {
   sum.addEventListener("input", () => { sum.value = money(sum.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9)); });
   const picks = Object.entries(CATS).map(([k, n]) => el("button", { "aria-pressed":String(k === cat), on:e => {
     cat = k; picks.forEach(p => p.setAttribute("aria-pressed", String(p === e.currentTarget))); } }, n));
+  const key = newKey(), [dl, day] = field("Сана", iso(today), { type:"date", max:iso(today) });
   page("💰 Харажатлар", [card(...Object.entries(CATS).map(([k, n]) => row(n, money(D.t[k] || 0))), row("Жами", money(total) + " сўм", "total")),
     card(el("label", {}, "Нимага?"), el("div", { class:"pick" }, picks), el("label", { for:"sum" }, "Қанча, сўм?"), sum,
-      el("p", { class:"dim" }, "Бугунги сана билан ёзилади. Зал абонементини «Зал тўлови»да ёзинг.")), msg],
+      dl, day, el("p", { class:"dim" }, "Зал абонементини «Зал тўлови»да ёзинг.")),
+    ...(D.xl || []).map(([id, c, amount, d]) => card(row(`${date(d)} · ${CATS[c]}`, money(amount) + " сўм"), remove({ a:"xdel", i:id }, msg))), msg],
     el("button", { on:() => { const n = Number(sum.value.replace(/\D/g, ""));
-      n ? send({ a:"exp", c:cat, n }, msg) : (msg.textContent = "Аввал суммани ёзинг.", sum.focus()); } }, "Сақлаш"));
+      if (!n) { msg.textContent = "Аввал суммани ёзинг."; sum.focus(); }
+      else if (viaKeyboard && day.value) send({ a:"expadd", c:cat, n, d:day.value, k:key }, msg);
+      else send({ a:"exp", c:cat, n }, msg); } }, "Сақлаш"));
 }
 const MARKS = { "↑":"⬆️ юқори", "↓":"⬇️ паст", "~":"🟡 чегарада" };
 function labs() {
   const list = D.an || [];
   page("🧪 Анализлар", list.length ? [
+    el("button", { class:"act wide week", on:differences }, "📈 Эски/янги натижалар"),
     ...list.map((a, i) => el("button", { class:"go", on:() => lab(i) }, `📅 ${date(a[0])}${a[2].length ? " · эътибор: " + a[2].length : ""}`)),
     ...(D.wg && D.wg.length ? [card(el("p", { class:"cap" }, "ВАЗН"), ...D.wg.map(([d, kg]) => row(date(d), kg + " кг")))] : [])
   ] : [card(el("p", { class:"dim" }, "Анализлар ойна ботдан очилганда кўринади."))]);
+}
+function differences() {
+  page("📈 Эски/янги натижалар", [...((D.df || []).length ? D.df.map(([n, o, od, z, zd, diff]) => card(el("b", {}, n),
+      row(od, o), row(zd, z), diff ? row("Фарқ", diff) : null)) : [card(el("p", { class:"dim" }, "Солиштириш учун камида икки санадаги натижа керак."))]),
+    el("p", { class:"dim pad" }, "Лабораториялар ўлчови ва нормаси фарқ қилиши мумкин. Бу диагноз эмас, шифокорга кўрсатинг."),
+    action("‹ Анализлар", labs)]);
 }
 function lab(i) {
   const [d, title, bad, total, notes] = D.an[i], msg = note();
@@ -271,6 +319,24 @@ function parseSets(text) {
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const nameBytes = text => [...text.toLowerCase()].map(ch => { const i = ALPHA.indexOf(ch), c = ch.charCodeAt(0);
   return i >= 0 ? 128 + i : c >= 32 && c < 127 ? c : null; });
+const entryView = (x, d) => { const [k, n, text] = x;
+  return el("div", { class:"one" }, el("p", { class:"med" }, (d ? date(d) + " · " : "") + (n ? `${PARTS[k][0]} · ${n}` : PARTS[k][0])),
+    el("p", {}, k === "k" ? text : text), action("✏️ Таҳрирлаш ёки ўчириш", () => editEntry(x))); };
+function editEntry([k, name, text, id, list]) {
+  const msg = note(), cardio = k === "k";
+  const [nl, ni] = field("Машқ номи", name, { maxlength:"20" });
+  const quick = cardio ? field("Дақиқа", list[0] ? list[0][1] : "", { inputmode:"numeric", maxlength:"3" })
+    : field("Подходлар (такрор×кг)", list.map(([r, w]) => `${r || ""}×${w}`).join(", "));
+  const save = el("button", { on:() => {
+    const value = quick[1].value.trim();
+    const sets = cardio ? (/^\d{1,3}$/.test(value) && +value > 0 ? [[0, +value]] : null)
+      : (parseSets(value) || []).map(([r, w]) => [+r, +w]);
+    if (!sets || !sets.length) msg.textContent = cardio ? "Дақиқани тўғри ёзинг." : SETS_HELP;
+    else send({ a:"wedit", i:id, name:ni.value.trim(), sets }, msg);
+  } }, "Сақлаш");
+  page("✏️ " + PARTS[k][0], [card(el("p", { class:"dim" }, "Ҳозир: " + text), nl, ni, ...quick), remove({ a:"wdel", i:id }, msg, "🗑 Машқни ўчириш"),
+    action("Бекор қилиш", workout), msg], save);
+}
 function workout() {
   let part = null, rows = [], nameInput = null, minutes = null;
   const msg = note(), form = el("div", {});
@@ -322,16 +388,16 @@ function workout() {
     if (!list.length || !list.every(([r, k]) => /^\d{1,3}$/.test(r) && +r >= 1 && +r <= 255 && /^\d{1,3}(\.\d{1,2})?$/.test(k) && +k <= 600)) { msg.textContent = SETS_HELP; return; }
     const bytes = [part.charCodeAt(0), name.length, ...name, ...list.flatMap(([r, k]) => { const w = Math.round(k * 100); return [+r, w >> 8, w & 255]; })];
     const c = b64url(bytes);
-    if (c.length > 62) msg.textContent = "Подход кўп ёки ном узун: икки бўлиб сақланг, бот уларни бир машққа қўшади.";
+    if (c.length > (viaKeyboard ? 3000 : 62)) msg.textContent = "Подход кўп ёки ном узун: икки бўлиб сақланг, бот уларни бир машққа қўшади.";
     else send({ a:"s", c }, msg);
   } }, "Сақлаш");
   const done = D.d === iso(today) ? D.wo || [] : [];
   page("💪 Машқ ёзиш", [el("button", { class:"act wide week", on:() => stats() }, "📊 Прогресс ва ҳисобот"),
     el("p", { class:"dim" }, "Нима ишладингиз? Расмни босиб танланг."),
     el("div", { class:"tiles" }, tiles), form, msg,
-    done.length ? card(el("p", { class:"cap" }, "БУГУН ЁЗИЛГАН"), ...done.map(([k, n, text]) =>
-      el("div", { class:"one" }, el("p", { class:"med" }, n ? `${PARTS[k][0]} · ${n}` : PARTS[k][0]), el("p", {}, text))),
-      row("Жами кўтарилди", money(Math.round(D.wokg || 0)) + " кг", "total")) : null], save);
+    done.length ? card(el("p", { class:"cap" }, "БУГУН ЁЗИЛГАН"), ...done.map(x => entryView(x)),
+      row("Жами кўтарилди", money(Math.round(D.wokg || 0)) + " кг", "total")) : null,
+    D.wh && D.wh.length ? card(el("p", { class:"cap" }, "ОЛДИНГИ КУНЛАР"), ...D.wh.map(x => entryView(x, x[5]))) : null], save);
 }
 // Машқ таҳлили: ҳаммасини бот ҳисоблайди, ойна фақат чизади
 const meterBar = share => { const i = el("i", {}); i.style.width = Math.round(Math.min(share, 1) * 100) + "%"; return el("div", { class:"meter" }, i); };
@@ -405,7 +471,7 @@ function medicine(tab = 0) {
   const save = () => {
     const pick = v => [...changed].filter(([, s]) => s === v).map(([id]) => id).join("-");
     const c = [D.d.slice(2).replaceAll("-", ""), pick(1) && "t" + pick(1), pick(2) && "s" + pick(2)].filter(Boolean).join("_");
-    if (c.length > 60) msg.textContent = "Белгилар кўп: аввал бир қисмини сақланг.";
+    if (c.length > (viaKeyboard ? 3000 : 60)) msg.textContent = "Белгилар кўп: аввал бир қисмини сақланг.";
     else send({ a:"m", c }, msg);
   };
   page("💊 Дори ва БАДлар", [el("button", { class:"act wide week", on:weekly }, "📊 Ҳафталик дори назорати"), tabs, ...(items.length ? items : [card(el("p", { class:"dim" }, "Ҳозирча ёзув йўқ."))]),
@@ -459,7 +525,7 @@ function food() {
       el("div", { class:"meter" + (goal && kcal > goal ? " over" : ""), role:"progressbar", "aria-valuemin":"0", "aria-valuemax":String(goal), "aria-valuenow":String(kcal) }, fill),
       el("p", { class:"dim" }, !goal ? "Меъёр киритилмаган" : kcal > goal ? `${kcal - goal} ккал ошди` : `${goal - kcal} ккал қолди`)),
     card(row("Оқсил", p + " г"), row("Ёғ", f + " г"), row("Углевод", c + " г")),
-    card(el("p", { class:"cap" }, "БУГУНГИ ОВҚАТЛАР"), ...(list.length ? list.map(([n, g, k]) => row(`${n}, ${g} г`, k + " ккал")) : [el("p", { class:"dim" }, "Ҳали ёзилмаган")])),
+    card(el("p", { class:"cap" }, "БУГУНГИ ОВҚАТЛАР"), ...(list.length ? list.map(([n, g, k, id]) => el("div", { class:"one" }, row(`${n}, ${g} г`, k + " ккал"), id ? remove({ a:"fdel", i:id }, msg) : null)) : [el("p", { class:"dim" }, "Ҳали ёзилмаган")])),
     el("p", { class:"dim pad" }, "Қийматлар тахминий."), msg],
     el("button", { on:foodForm }, "➕ Овқат ёзиш"));
 }
@@ -492,8 +558,27 @@ function foodForm() {
     el("button", { on:save }, "✅ Сақлаш"));
 }
 function settings() {
-  page("⚙️ Созламалар", [card(row("Эслатма соати", D.at || "09:00"), row("Маълумот ҳолати", date(D.d))),
-    el("p", { class:"dim pad" }, "Профил ва эслатма соатини ботдаги «⚙️ Созламалар» тугмасида ўзгартирасиз. Бот диагноз қўймайди ва дори дозасини белгиламайди.")]);
+  const msg = note(), st = D.st;
+  if (!st) return page("⚙️ Созламалар", [card(el("p", { class:"dim" }, "Созламалар ойна ботдан очилганда кўринади."))]);
+  const [kl, kcal] = field("Кунлик калория меъёри (бўш — профилдан)", st.kcal || "", { inputmode:"numeric", maxlength:"4", placeholder:st.auto ? String(st.auto) : "2200" });
+  const times = [["Нонушта", st.t[0]], ["Кечки овқат", st.t[1]], ["Уйқу", st.t[2]]].map(([n, v]) => field(n + " вақти", v, { type:"time" }));
+  const [rl, remind] = field("Тўлов эслатмаси соати", st.r, { type:"time" });
+  const toggle = (w, name) => action(`${st[w] ? "🔔" : "🔕"} ${name}: ${st[w] ? "ёқилган" : "ўчирилган"}. Босиб ўзгартиринг`,
+    () => send({ a:"toggle", w, on:st[w] ? 0 : 1 }, msg));
+  const names = ["name","year","height","weight","goal","note"], labels = ["Исм","Туғилган йил","Бўй, см","Вазн, кг","Мақсад","Эслатма"];
+  const profile = names.map((k, i) => k === "goal" ? (() => { const s = el("select", { class:"field", "aria-label":labels[i] },
+      ["","Вазн ташлаш","Мушак ўстириш","Соғлиқни сақлаш","Кучни ошириш"].map(g => el("option", { value:g }, g || "—")));
+    s.value = st.p[i] || ""; return [el("label", {}, labels[i]), s]; })() : field(labels[i], st.p[i], { maxlength:k === "note" ? "300" : "60" }));
+  const sex = el("select", { class:"field", "aria-label":"Жинс" }, [["","—"],["m","Эркак"],["f","Аёл"]].map(([v, n]) => el("option", { value:v }, n)));
+  sex.value = st.sex;
+  page("⚙️ Созламалар", [
+    card(kl, kcal, action("Меъёрни сақлаш", () => send({ a:"kcal", n:Number(kcal.value.trim() || 0) }, msg))),
+    card(el("p", { class:"cap" }, "ДОРИ ЭСЛАТМАЛАРИ ВАҚТИ"), ...times.flat(), action("Вақтларни сақлаш", () => send({ a:"times", b:times[0][1].value, d:times[1][1].value, s:times[2][1].value }, msg))),
+    card(el("p", { class:"cap" }, "ЭСЛАТМАЛАР"), rl, remind, action("Соатни сақлаш", () => send({ a:"remind", t:remind.value }, msg)),
+      toggle("shots", "Укол эслатмаси"), toggle("hello", "Эрталабки хабар")),
+    card(el("p", { class:"cap" }, "ПРОФИЛ"), ...profile.flat(), el("label", {}, "Жинс"), sex,
+      action("Профилни сақлаш", () => send({ a:"prof", ...Object.fromEntries(names.map((k, i) => [k, profile[i][1].value.trim()])), sex:sex.value }, msg))),
+    el("p", { class:"dim pad" }, "Дори номи ва дозаси фақат чатдаги «Рўйхат ва вақтлар»да ўзгаради. Бот диагноз қўймайди."), msg]);
 }
 if (tg) {
   tg.ready(); tg.expand();
